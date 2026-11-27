@@ -1,5 +1,7 @@
 # SecScan Security Review
 
+[Marketplace Download ](https://marketplace.visualstudio.com/items?itemName=andrewf6785.v-s-code-sec-scan)
+
 Review a source file or highlighted code in VS Code and save security findings and review coverage as Markdown reports.
 
 Requires desktop VS Code 1.85 or newer and an internet connection. Registration is automatic; no account or API key is needed. Submitted code is sent to the SecScan service and OpenAI for review.
@@ -18,7 +20,8 @@ Findings include supporting code evidence, severity, confidence, and suggested f
 
 ### From the Marketplace
 
-Open **Extensions** in VS Code, search for **SecScan Security Review**, and select **Install**.
+Open **Extensions** in VS Code, search for **SecScan Cybersecurity Review**, and select **Install**.<br>
+[Marketplace Download ](https://marketplace.visualstudio.com/items?itemName=andrewf6785.v-s-code-sec-scan)
 
 ### From GitHub
 
