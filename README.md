@@ -6,6 +6,8 @@ Review a source file or highlighted code in VS Code and save security findings a
 
 Requires desktop VS Code 1.85 or newer and an internet connection. Registration is automatic; no account or API key is needed. Submitted code is sent to the SecScan service and OpenAI for review.
 
+See sampleOutput for sample outputs.
+
 ## How the review works
 
 The model reads your submitted code without executing it. It traces inputs, sensitive operations, and security controls to identify supported vulnerabilities and suggest fixes.
