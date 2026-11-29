@@ -1,0 +1,113 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Backend tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install extension dependencies
+        working-directory: extension
+        run: npm ci
+
+      - name: Compile extension
+        working-directory: extension
+        run: npm run compile
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Run backend tests
+        working-directory: backend
+        run: npm test
+
+      - name: Test the PR review script
+        run: node --test scripts/scan-pr.test.mjs
+
+  review:
+    name: SecScan PR review
+    needs: test
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # One installation can only have one active review.
+    concurrency:
+      group: secscan-installation
+      queue: max
+      cancel-in-progress: false
+    env:
+      PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+
+    steps:
+      # Run the trusted base version of the scanner; PR code is only read as a diff.
+      - name: Check out trusted scanner code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check whether the scanner is available on main
+        id: scanner
+        run: |
+          if [ -f scripts/scan-pr.mjs ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "### SecScan review not run" >> "$GITHUB_STEP_SUMMARY"
+            echo "The scanner is not in this PR's base commit yet. Merge the setup PR, then open a demonstration PR." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Set up Node.js
+        if: steps.scanner.outputs.ready == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Install trusted extension dependencies
+        if: steps.scanner.outputs.ready == 'true'
+        working-directory: extension
+        run: npm ci
+
+      - name: Compile trusted client
+        if: steps.scanner.outputs.ready == 'true'
+        working-directory: extension
+        run: npm run compile
+
+      - name: Fetch PR commit without checking it out
+        if: steps.scanner.outputs.ready == 'true'
+        run: git fetch --no-tags origin "$PR_HEAD_SHA"
+
+      - name: Review PR changes with SecScan
+        if: steps.scanner.outputs.ready == 'true'
+        env:
+          SECSCAN_BACKEND_URL: ${{ vars.SECSCAN_BACKEND_URL }}
+          SECSCAN_INSTALLATION_TOKEN: ${{ secrets.SECSCAN_INSTALLATION_TOKEN }}
+        run: node scripts/scan-pr.mjs --base "$PR_BASE_SHA" --head "$PR_HEAD_SHA" --pr "$PR_NUMBER"
+
+      - name: Upload SecScan reports
+        if: always() && steps.scanner.outputs.ready == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: secscan-pr-${{ github.event.pull_request.number }}-${{ github.event.pull_request.head.sha }}
+          path: reports/secscan/*.md
+          if-no-files-found: warn
+          retention-days: 14
