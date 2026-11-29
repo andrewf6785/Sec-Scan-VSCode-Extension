@@ -9,3 +9,5 @@ To see an example of this, go to pull requests and see "Add intentionally flawed
 Click 'checks' to see the automated tests.
 Download the available artifact in order to see both an example of sec scan output when
 sec-scan finds a SQL injection vulnerability, as well as an example of this workflow. 
+
+Alternatively, see Sec-Scan-VSCode-Extension/sampleOutput
